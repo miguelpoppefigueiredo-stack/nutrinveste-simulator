@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrinveste Value Stick Simulator</title>
+<style>
+/* Layout idea: a teaching instrument. Two value sticks drawn to one scale, each with its own lever panel; a predict-then-reveal bar on top; readings below each stick. */
+:root{
+  --ink:#1b2230; --muted:#5b6474; --paper:#fafaf7; --panel:#f0f1ee; --rule:#d8dbd6;
+  --accent:#23466b;
+  --cost:#9aa3ae; --raw:#6f7884; --firm:#23466b; --retail:#c47f17; --cust:#7fae9a;
+  --display:Georgia, "Times New Roman", serif; --body:"Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --ink:#e7eaee; --muted:#a1a9b4; --paper:#14181e; --panel:#1d232b; --rule:#2e3641;
+  --accent:#8fb4dc; --cost:#59626d; --raw:#424a54; --firm:#6f9fd3; --retail:#e0a144; --cust:#6aa58c; color-scheme: dark; } }
+:root[data-theme="dark"]{
+  --ink:#e7eaee; --muted:#a1a9b4; --paper:#14181e; --panel:#1d232b; --rule:#2e3641;
+  --accent:#8fb4dc; --cost:#59626d; --raw:#424a54; --firm:#6f9fd3; --retail:#e0a144; --cust:#6aa58c; color-scheme: dark; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 56px}
+h1{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.15;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin-bottom:18px}
+.bar strong{margin-right:4px}
+button{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:6px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.predict{display:none;gap:16px;flex-wrap:wrap;align-items:flex-start;background:var(--panel);border:1px dashed var(--accent);border-radius:8px;padding:12px 14px;margin-bottom:18px}
+.predict.on{display:flex}
+.predict fieldset{border:none;margin:0;padding:0;min-width:240px}
+.predict legend{font-weight:600;margin-bottom:4px}
+.predict label{display:block;font-size:14px}
+.predict .intro{flex-basis:100%;margin:0;max-width:80ch}
+.predict .pq{flex:1 1 300px}
+.predict .jl{margin-top:8px;font-weight:500;color:var(--muted)}
+.predict textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--rule);border-radius:6px;padding:8px;background:var(--paper);color:var(--ink);resize:vertical}
+.predict .go{flex-basis:100%}
+.count{font-size:12.5px;color:var(--muted);margin-top:4px}
+.count.ok{color:var(--accent)}
+.mine{margin-top:10px;font-size:13.5px;border-left:3px solid var(--accent);padding:4px 10px;white-space:pre-wrap}
+button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:16px;background:var(--paper)}
+.card h2{font-family:var(--display);font-size:22px;font-weight:600;margin:0}
+.card .tag{color:var(--muted);font-size:13px;margin:2px 0 12px}
+.body{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px}
+svg{width:100%;height:auto;display:block}
+.lever{margin-bottom:12px}
+.lever label{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.lever label span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.lever small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin-top:12px;font-size:13px;border-top:1px solid var(--rule);padding-top:10px}
+.read div{display:flex;justify-content:space-between;gap:8px}
+.read b{font-variant-numeric:tabular-nums}
+.read .big{grid-column:1/-1;font-size:15px}
+.hide #tab-case .num,.hide #tab-case svg{filter:blur(7px);user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin:14px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.compare{margin-top:18px;border:1px solid var(--rule);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.compare h3{margin:0 0 8px;font-size:16px}
+.cmpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cmp{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:10px 12px}
+.cmp .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cmp .v{font-family:var(--display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.cmp .s{font-size:13px;color:var(--muted)}
+.feedback{margin-top:10px;font-size:14px}
+details{margin-top:18px;border-top:1px solid var(--rule);padding-top:10px}
+summary{cursor:pointer;font-weight:600}
+details p,details li{max-width:80ch;font-size:14px;color:var(--ink)}
+.note{font-size:12.5px;color:var(--muted);margin-top:16px;max-width:90ch}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.cmpgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.body{grid-template-columns:120px minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+rect,line,text{transition:all .25s ease}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--rule);margin-bottom:18px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--rule);border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;background:var(--panel);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--paper);border-color:var(--accent);color:var(--accent);font-weight:600}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.wbtn{display:block;width:100%;text-align:left;margin-top:8px}
+.wsmall{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin:4px 0 4px}
+.wq{font-size:13.5px;color:var(--ink);background:var(--panel);border-radius:6px;padding:8px 10px;margin:12px 0 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.wnext{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px}
+.warn{grid-column:1/-1;color:#b23a2e;font-weight:600}
+@media (max-width:860px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="t-warm" aria-selected="true" aria-controls="tab-warm">Before class: the value stick</button>
+  <button role="tab" id="t-case" aria-selected="false" aria-controls="tab-case">The case: Compal and Sovena</button>
+</nav>
+
+<section id="tab-warm" role="tabpanel" aria-labelledby="t-warm">
+  <h1>The value stick: who keeps the value of a cup of coffee?</h1>
+  <p class="sub">Work through the four examples in order; it takes about ten minutes. They follow the pre-class video. In class you will apply the same ideas to a real company.</p>
+
+  <div class="wgrid">
+    <section class="card">
+      <h2>1 · Value created, value kept</h2>
+      <div class="tag">An espresso at a café, per cup</div>
+      <div class="body"><svg id="w1svg" viewBox="0 0 190 300" role="img" aria-label="Value stick for an espresso"></svg>
+        <div>
+          <div class="lever"><label for="w1w">Willingness to pay <span id="w1w-v"></span></label><input type="range" id="w1w" min="0.5" max="3.5" step="0.05" value="2"><small>The most you would pay before walking out.</small></div>
+          <div class="lever"><label for="w1p">Price <span id="w1p-v"></span></label><input type="range" id="w1p" min="0.2" max="3.5" step="0.05" value="1.2"><small>What the café charges.</small></div>
+          <div class="lever"><label for="w1c">Cost <span id="w1c-v"></span></label><input type="range" id="w1c" min="0.2" max="3" step="0.05" value="0.7"><small>Beans, milk, staff and rent, per cup.</small></div>
+        </div>
+      </div>
+      <div class="read" id="w1read"></div>
+      <p class="wq">Try it: set the price equal to your willingness to pay. Who keeps the value now? Then push the price below cost.</p>
+    </section>
+
+    <section class="card">
+      <h2>2 · Two routes to keeping more</h2>
+      <div class="tag">The same espresso, starting from €0.70 / €1.20 / €2.00</div>
+      <div class="body"><svg id="w2svg" viewBox="0 0 190 300" role="img" aria-label="Value stick after a strategy move"></svg>
+        <div>
+          <button id="w2up" class="wbtn">Raise what customers will pay</button>
+          <small class="wsmall">Better beans, a barista who knows your order: willingness to pay +€0.60, and the price can rise by €0.30.</small>
+          <button id="w2dn" class="wbtn">Lower what it costs to serve</button>
+          <small class="wsmall">Beans bought in bulk, the machine busy all day: cost −€0.25, price unchanged.</small>
+          <button id="w2r" class="wbtn">Back to the start</button>
+        </div>
+      </div>
+      <div class="read" id="w2read"></div>
+      <p class="wq">Both routes raise what the café keeps. Which one leaves the customer better off too?</p>
+    </section>
+
+    <section class="card">
+      <h2>3 · Someone in between</h2>
+      <div class="tag">A coffee roaster's bag, sold through a supermarket</div>
+      <div class="body"><svg id="w3svg" viewBox="0 0 190 300" role="img" aria-label="Value stick with a retailer"></svg>
+        <div>
+          <div class="lever"><label for="w3b">Brand strength <span id="w3b-v"></span></label><input type="range" id="w3b" min="0" max="1" step="0.01" value="1"><small>Weak: the supermarket can swap in its own label and push the roaster's price down. Strong: shoppers would rather change shop than change coffee.</small></div>
+        </div>
+      </div>
+      <div class="read" id="w3read"></div>
+      <p class="wq">Slide the brand from strong to weak. Whose share grows, and whose shrinks? Does the shopper notice?</p>
+    </section>
+
+    <section class="card">
+      <h2>4 · Per unit, or in total?</h2>
+      <div class="tag">A small café against a station kiosk</div>
+      <div class="pair"><svg id="w4a" viewBox="0 0 190 300" role="img" aria-label="Small café"></svg><svg id="w4b" viewBox="0 0 190 300" role="img" aria-label="Station kiosk"></svg></div>
+      <div class="lever"><label for="w4na">Café: cups a day <span id="w4na-v"></span></label><input type="range" id="w4na" min="50" max="1000" step="10" value="150"></div>
+      <div class="lever"><label for="w4nb">Kiosk: cups a day <span id="w4nb-v"></span></label><input type="range" id="w4nb" min="50" max="1000" step="10" value="800"></div>
+      <div class="read" id="w4read"></div>
+      <p class="wq">Which business is better? Answer twice: once per cup, once per day. Then ask which measure a family deciding what to keep should use.</p>
+    </section>
+  </div>
+  <div class="wnext"><button id="goCase" class="primary">Done: go to the case</button> <span>You will be asked to predict, and justify, before the case simulator unlocks.</span></div>
+</section>
+
+<section id="tab-case" role="tabpanel" aria-labelledby="t-case" hidden>
+  <h1>Who keeps the value? Compal and Sovena, early 2005</h1>
+  <p class="sub">Each stick runs from the firm's cost (bottom) to what the end customer would be willing to pay (top). Move the levers and watch how the value in between is shared among the firm, the retailer and the customer. Figures are illustrative, calibrated to the case (see the note at the end).</p>
+
+  <div class="bar" role="toolbar" aria-label="Scenarios">
+    <strong>Scenarios</strong>
+    <button id="reset" class="primary">Early 2005 (case calibration)</button>
+    <button id="cf1">What if Compal faced Sovena's competition?</button>
+    <button id="cf2">What if Sovena had Compal's brand?</button>
+    <button id="cf3">What if Sovena lost its scale?</button>
+    <button id="cf4">What if Mercadona squeezed harder?</button>
+    <span style="flex:1"></span>
+    <button id="predictBtn">Start over</button>
+  </div>
+
+  <div class="predict on" id="predict" aria-live="polite">
+    <p class="intro"><b>Before you use the simulator, commit to a prediction.</b> Answer both questions and justify each with evidence from the case. The simulator unlocks once you reveal.</p>
+    <fieldset class="pq">
+      <legend>1. Per unit sold, which business keeps more?</legend>
+      <label><input type="radio" name="q1" value="compal"> Compal</label>
+      <label><input type="radio" name="q1" value="oils"> Sovena</label>
+      <label><input type="radio" name="q1" value="same"> About the same</label>
+      <label for="j1" class="jl">Why? Point to evidence in the case.</label>
+      <textarea id="j1" rows="4" placeholder="At least 15 words"></textarea>
+      <div class="count" id="c1">0 / 15 words</div>
+    </fieldset>
+    <fieldset class="pq">
+      <legend>2. In total per year, which keeps more?</legend>
+      <label><input type="radio" name="q2" value="compal"> Compal</label>
+      <label><input type="radio" name="q2" value="oils"> Sovena</label>
+      <label><input type="radio" name="q2" value="same"> About the same</label>
+      <label for="j2" class="jl">Why? Point to evidence in the case.</label>
+      <textarea id="j2" rows="4" placeholder="At least 15 words"></textarea>
+      <div class="count" id="c2">0 / 15 words</div>
+    </fieldset>
+    <div class="go">
+      <button id="reveal" class="primary" disabled>Reveal and unlock</button>
+      <div class="count" id="gate">Choose an answer and write at least 15 words for each question.</div>
+      <div class="feedback" id="feedback"></div>
+      <div id="mine" class="mine" hidden></div>
+      <button id="copy" hidden>Copy my answers</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--cust)"></i>Customer keeps</span>
+    <span><i style="background:var(--retail)"></i>Retailer's margin</span>
+    <span><i style="background:var(--firm)"></i>Firm keeps</span>
+    <span><i style="background:var(--cost)"></i>Firm's other costs</span>
+    <span><i style="background:var(--raw)"></i>Raw material</span>
+  </div>
+
+  <div class="compare" id="compare">
+    <h3>Side by side</h3>
+    <div class="cmpgrid">
+      <div class="cmp"><div class="k">Kept per €100 of firm sales</div><div class="v num" id="cmpMargin"></div><div class="s">Compal vs Sovena</div></div>
+      <div class="cmp"><div class="k">Kept per year (≈ EBITDA)</div><div class="v num" id="cmpTotal"></div><div class="s">Compal vs Sovena, € million</div></div>
+      <div class="cmp"><div class="k">Implied annual sales</div><div class="v num" id="cmpSales"></div><div class="s">Compal vs Sovena, € million</div></div>
+    </div>
+  </div>
+
+  <details>
+    <summary>For the instructor: what the class should notice</summary>
+    <ul>
+      <li><b>Opposite routes.</b> Compal's stick is tall because the brand raises willingness to pay; Sovena's stick is short and almost all cost, so the firm keeps value only by pushing cost down through scale and sourcing.</li>
+      <li><b>The ranking depends on the measure.</b> Per unit, Compal keeps between two and three times as much (15% of its sales against about 6%); per year, Sovena keeps slightly more (€25.8m against €24.6m in 2004) because it sells far more. This is Lieberman's (2021) point: a verdict on which business is "better" can flip when the measure changes.</li>
+      <li><b>The trend points the same way.</b> Between 2002 and 2004 Compal's margin rose from 10% to 15% of sales, while Agribética's fell from 2.4% to 1.6% as its sales doubled (Exhibit 9). Press "What if Mercadona squeezed harder?" and ask which stick that trend stretches and which it squeezes.</li>
+    <li><b>Who squeezes whom.</b> Raise own-label competition on Compal and the customer's share grows at the expense of both firm and retailer. In olive oil, competition had already pushed retailers' own margin down to single digits.</li>
+      <li><b>Use with Questions 1 and 2</b> of the Teaching Note, after the class has drawn the sticks on the board. Ask for predictions first, then reveal.</li>
+    </ul>
+  </details>
+
+  <p class="note"><b>How the numbers are built.</b> Value created per unit = willingness to pay − firm cost. The customer's share rises with own-label and price competition and falls with brand strength; the rest is split between retailer (58%) and firm (42%). Scale and sourcing lower both raw-material and conversion costs. The early-2005 settings are calibrated so that the outputs match the companies' 2004 filed accounts (Exhibit 9): Compal sales of €164m with €24.6m of EBITDA, 15% of sales; and Sovena's sales to customers outside the group of about €450m (section 3.3.4 of the case) with €25.8m of EBITDA. Exhibit 9's €568m for Sovena's three companies also counts their sales to each other, such as Tagol's oil sold to the group's bottlers, which is why its margin reads 4.5% rather than the 5.7% here. Raw material is above 90% of Sovena's cost (Exhibit 3 and group chapter), and retailers' gross margin on oils is about 6% against about 20% on groceries (García Brenes, 2006). Willingness to pay and the sharing rule are illustrative assumptions, not data.</p>
+</section>
+<p class="note" style="margin-top:28px;border-top:1px solid var(--rule);padding-top:10px">Companion to the teaching case <i>Nutrinveste at a Crossroads</i> (Miguel Poppe Figueiredo, MSc dissertation, Católica-Lisbon School of Business &amp; Economics, 2027). Version 1.0. Runs entirely in the browser: no account, no data collected, nothing stored.</p>
+</div>
+<script>
+const BASE = {
+  compal: {name:'Compal', tag:'Branded juices and nectars, Portugal', W0:96.4, Wb:70, M:30, K0:85, B:0.8, K:0.3, S:0.5, V:1.465},
+  oils:   {name:'Sovena', tag:'Edible oils and olive oil, Iberia and exports', W0:122, Wb:30, M:78, K0:11.5, B:0.2, K:0.9, S:0.8, V:4.93}
+};
+const CMIN=0.202, CMAX=0.831, RHO=0.58, YMAX=170;
+let st = JSON.parse(JSON.stringify(BASE));
+let hidden=true;
+
+function calc(p){
+  const I=p.M*(1+0.1*(1-p.S)); const C=I+p.K0*(1-0.5*p.S); const WTP=p.W0+p.Wb*p.B;
+  const X=Math.max(WTP-C,0); const c=CMIN+(CMAX-CMIN)*p.K*(1-0.6*p.B);
+  const f=(1-c)*(1-RHO), r=(1-c)*RHO; const m=f*X, Pf=C+m, Ps=Pf+r*X;
+  return {I,C,WTP,X,m,Pf,Ps,ret:r*X,cust:c*X,margin:m/Pf,retPct:r*X/Ps,sales:Pf*p.V,kept:m*p.V};
+}
+const fmt=(x,d=0)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const LEVERS=[
+  ['B','Brand strength','Raises what customers will pay and protects the firm from price pressure.'],
+  ['K','Own-label and price competition','Juices: own labels 10–20% of supermarket sales. Olive oil in Spain: 49%.'],
+  ['S','Scale and sourcing','Buying well and running plants full lowers raw-material and conversion cost.'],
+  ['V','Volume sold (index)','How many units the business sells a year.']
+];
+
+function card(key){
+  const p=st[key];
+  const el=document.createElement('section'); el.className='card'; el.id='card-'+key;
+  el.innerHTML=`<h2>${p.name}</h2><div class="tag">${p.tag}</div>
+  <div class="body"><svg viewBox="0 0 170 360" role="img" aria-label="Value stick for ${p.name}"></svg><div class="levers"></div></div>
+  <div class="read"></div>`;
+  const lv=el.querySelector('.levers');
+  LEVERS.forEach(([k,lab,help])=>{
+    const isV=k==='V'; const id=key+'-'+k;
+    const d=document.createElement('div'); d.className='lever';
+    d.innerHTML=`<label for="${id}">${lab} <span id="${id}-v"></span></label>
+      <input type="range" id="${id}" min="${isV?0.5:0}" max="${isV?6:1}" step="${isV?0.01:0.01}" value="${p[k]}">
+      <small>${help}</small>`;
+    lv.appendChild(d);
+    d.querySelector('input').addEventListener('input',e=>{st[key][k]=parseFloat(e.target.value);render();});
+  });
+  return el;
+}
+
+function drawStick(svg,r){
+  const H=330, top=15, sx=8, w=84;
+  const y=v=>top+H-(Math.min(v,YMAX)/YMAX)*H;
+  const segs=[
+    [0,r.I,'var(--raw)'],[r.I,r.C,'var(--cost)'],[r.C,r.Pf,'var(--firm)'],[r.Pf,r.Ps,'var(--retail)'],[r.Ps,r.WTP,'var(--cust)']
+  ];
+  let s='';
+  segs.forEach(([a,b,col])=>{ if(b>a) s+=`<rect x="${sx}" y="${y(b)}" width="${w}" height="${Math.max(y(a)-y(b),0)}" fill="${col}"/>`; });
+  const marks=[['WTP',r.WTP],['shelf price',r.Ps],['firm price',r.Pf],['cost',r.C]].map(([l,v])=>({l,v,yl:y(v)}));
+  for(let i=1;i<marks.length;i++){ if(marks[i].yl-marks[i-1].yl<12) marks[i].yl=marks[i-1].yl+12; }
+  marks.forEach(m=>{ s+=`<line x1="${sx}" x2="${sx+w+4}" y1="${y(m.v)}" y2="${y(m.v)}" stroke="var(--ink)" stroke-width="1"/>`;
+    s+=`<line x1="${sx+w+4}" x2="${sx+w+10}" y1="${y(m.v)}" y2="${m.yl}" stroke="var(--muted)" stroke-width=".75"/>`;
+    s+=`<text x="${sx+w+13}" y="${m.yl+3.5}" font-size="10" fill="var(--muted)">${m.l}</text>`; });
+  s+=`<line x1="${sx}" x2="${sx+w}" y1="${top+H}" y2="${top+H}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if(r.m>3) s+=`<text x="${sx+w/2}" y="${(y(r.C)+y(r.Pf))/2+4}" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">firm</text>`;
+  svg.innerHTML=s;
+}
+
+function render(){
+  const res={};
+  ['compal','oils'].forEach(key=>{
+    const p=st[key], r=calc(p); res[key]=r;
+    const el=document.getElementById('card-'+key);
+    drawStick(el.querySelector('svg'),r);
+    LEVERS.forEach(([k])=>{ const inp=document.getElementById(key+'-'+k); inp.value=p[k];
+      document.getElementById(key+'-'+k+'-v').textContent = k==='V'? fmt(p[k],2) : fmt(p[k]*100)+'%'; });
+    el.querySelector('.read').innerHTML=`
+      <div><span>Willingness to pay</span><b class="num">${fmt(r.WTP)}</b></div>
+      <div><span>Shelf price</span><b class="num">${fmt(r.Ps)}</b></div>
+      <div><span>Firm's price</span><b class="num">${fmt(r.Pf)}</b></div>
+      <div><span>Firm's cost</span><b class="num">${fmt(r.C)}</b></div>
+      <div><span>Raw material share of cost</span><b class="num">${fmt(r.I/r.C*100)}%</b></div>
+      <div><span>Retailer's margin on shelf price</span><b class="num">${fmt(r.retPct*100)}%</b></div>
+      <div class="big"><span>Firm keeps per unit</span><b class="num">${fmt(r.m,1)} (${fmt(r.margin*100)}% of its price)</b></div>
+      <div class="big"><span>Kept per year (≈ EBITDA)</span><b class="num">€${fmt(r.kept)}m on sales of €${fmt(r.sales)}m</b></div>`;
+  });
+  document.getElementById('cmpMargin').textContent=`€${fmt(res.compal.margin*100)} vs €${fmt(res.oils.margin*100)}`;
+  document.getElementById('cmpTotal').textContent=`${fmt(res.compal.kept)} vs ${fmt(res.oils.kept)}`;
+  document.getElementById('cmpSales').textContent=`${fmt(res.compal.sales)} vs ${fmt(res.oils.sales)}`;
+  document.body.classList.toggle('hide',hidden);
+  document.querySelectorAll('#tab-case input[type=range], #tab-case .bar button:not(#predictBtn)').forEach(e=>{e.disabled=hidden;});
+  return res;
+}
+
+const grid=document.getElementById('grid');
+grid.appendChild(card('compal')); grid.appendChild(card('oils'));
+
+function setState(fn){ st=JSON.parse(JSON.stringify(BASE)); fn&&fn(st); render(); }
+document.getElementById('reset').onclick=()=>setState();
+document.getElementById('cf1').onclick=()=>setState(s=>{s.compal.K=s.oils.K;});
+document.getElementById('cf2').onclick=()=>setState(s=>{s.oils.B=s.compal.B;});
+document.getElementById('cf3').onclick=()=>setState(s=>{s.oils.S=0.2;s.oils.V=3;});
+document.getElementById('cf4').onclick=()=>setState(s=>{s.oils.K=1;});
+
+const MINW=15;
+const words=s=>(s.trim().match(/\S+/g)||[]).length;
+const $=id=>document.getElementById(id);
+function checkGate(){
+  const q1=document.querySelector('input[name=q1]:checked'), q2=document.querySelector('input[name=q2]:checked');
+  const w1=words($('j1').value), w2=words($('j2').value);
+  $('c1').textContent=`${w1} / ${MINW} words`; $('c1').classList.toggle('ok',w1>=MINW);
+  $('c2').textContent=`${w2} / ${MINW} words`; $('c2').classList.toggle('ok',w2>=MINW);
+  const ok=!!q1&&!!q2&&w1>=MINW&&w2>=MINW;
+  $('reveal').disabled=!ok || !hidden;
+  $('gate').textContent = !hidden ? 'Simulator unlocked.' : (ok ? 'Ready: reveal to unlock the simulator.' : 'Choose an answer and write at least 15 words for each question.');
+  $('gate').classList.toggle('ok',ok);
+}
+$('predict').addEventListener('input',checkGate);
+$('predict').addEventListener('change',checkGate);
+const pb=$('predictBtn');
+pb.onclick=()=>{
+  document.querySelectorAll('#predict input[type=radio]').forEach(e=>{e.checked=false;});
+  $('j1').value=''; $('j2').value='';
+  document.querySelectorAll('#predict .pq').forEach(f=>{f.disabled=false;});
+  $('feedback').textContent=''; $('mine').hidden=true; $('copy').hidden=true;
+  hidden=true; st=JSON.parse(JSON.stringify(BASE)); render(); checkGate();
+};
+document.getElementById('reveal').onclick=()=>{
+  if($('reveal').disabled) return;
+  st=JSON.parse(JSON.stringify(BASE));
+  const res=render(); hidden=false; render();
+  document.querySelectorAll('#predict .pq').forEach(f=>{f.disabled=true;});
+  const q1=(document.querySelector('input[name=q1]:checked')||{}).value, q2=(document.querySelector('input[name=q2]:checked')||{}).value;
+  const unit = res.compal.margin>res.oils.margin*1.2?'compal':(res.oils.margin>res.compal.margin*1.2?'oils':'same');
+  const tot = Math.abs(res.compal.kept-res.oils.kept)/Math.max(res.compal.kept,res.oils.kept)<0.2?'same':(res.compal.kept>res.oils.kept?'compal':'oils');
+  const name={compal:'Compal',oils:'Sovena',same:'About the same'};
+  document.getElementById('feedback').innerHTML=
+    `Per unit: <b>${name[unit]}</b>${q1?(q1===unit?' (you were right)':' (not what you predicted)'):''}. In total: <b>${name[tot]}</b>${q2?(q2===tot?' (you were right)':' (not what you predicted)'):''}. Which measure should decide which business the family keeps?`;
+  const summary=`1. Per unit: ${name[q1]}. Why: ${$('j1').value.trim()}\n2. Per year: ${name[q2]}. Why: ${$('j2').value.trim()}\nResult: per unit ${name[unit]}; per year ${name[tot]}.`;
+  $('mine').textContent=summary; $('mine').hidden=false; $('copy').hidden=false; $('copy').dataset.text=summary;
+  checkGate();
+};
+$('copy').onclick=async()=>{
+  try{ await navigator.clipboard.writeText($('copy').dataset.text); $('copy').textContent='Copied'; }
+  catch(e){ const r=document.createRange(); r.selectNodeContents($('mine')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent='Selected: press Ctrl+C / Cmd+C'; }
+};
+render(); checkGate();
+</script>
+<script>
+(function(){
+  const g=id=>document.getElementById(id);
+  const eur=v=>(v<0?'−':'')+'€'+Math.abs(v).toFixed(2);
+  // tabs
+  function show(which){
+    const w=which==='warm';
+    g('tab-warm').hidden=!w; g('tab-case').hidden=w;
+    g('t-warm').setAttribute('aria-selected',String(w)); g('t-case').setAttribute('aria-selected',String(!w));
+    window.scrollTo(0,0);
+  }
+  g('t-warm').onclick=()=>show('warm'); g('t-case').onclick=()=>show('case'); g('goCase').onclick=()=>show('case');
+
+  // generic stick: bands from bottom up; lines labelled on the right
+  function draw(svg,o){
+    const H=270,top=12,x=10,w=70,max=o.max;
+    const y=v=>top+H-(Math.max(0,Math.min(v,max))/max)*H;
+    let s='';
+    const band=(a,b,col)=>{ if(b>a) s+=`<rect x="${x}" y="${y(b)}" width="${w}" height="${y(a)-y(b)}" fill="${col}"/>`; };
+    const c=o.cost, p=o.price, sp=o.shelf!=null?o.shelf:o.price, wt=o.wtp;
+    band(0,Math.min(c,wt),'var(--cost)');
+    if(p>=c) band(c,Math.min(p,wt),'var(--firm)');
+    if(o.shelf!=null) band(p,Math.min(sp,wt),'var(--retail)');
+    band(Math.max(sp,c),wt,'var(--cust)');
+    const marks=[['willingness to pay',wt]];
+    if(o.shelf!=null) marks.push(['shelf price',sp]);
+    marks.push([o.priceLabel||'price',p],[o.costLabel||'cost',c]);
+    marks.sort((a,b)=>b[1]-a[1]);
+    let last=-99;
+    marks.forEach(([l,v])=>{ const yy=y(v); let yl=Math.max(yy,last+13); last=yl;
+      s+=`<line x1="${x}" x2="${x+w+5}" y1="${yy}" y2="${yy}" stroke="var(--ink)" stroke-width="1.2"/>`;
+      s+=`<line x1="${x+w+5}" x2="${x+w+10}" y1="${yy}" y2="${yl}" stroke="var(--muted)" stroke-width=".7"/>`;
+      s+=`<text x="${x+w+13}" y="${yl+3.5}" font-size="10" fill="var(--muted)">${l} ${eur(v)}</text>`; });
+    s+=`<line x1="${x}" x2="${x+w}" y1="${top+H}" y2="${top+H}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    if(o.title) s+=`<text x="${x+w/2}" y="${top+H+16}" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink)">${o.title}</text>`;
+    svg.innerHTML=s;
+  }
+  const row=(k,v,big)=>`<div${big?' class="big"':''}><span>${k}</span><b>${v}</b></div>`;
+
+  // 1
+  function s1(){
+    const wt=+g('w1w').value, p=+g('w1p').value, c=+g('w1c').value;
+    g('w1w-v').textContent=eur(wt); g('w1p-v').textContent=eur(p); g('w1c-v').textContent=eur(c);
+    draw(g('w1svg'),{cost:c,price:p,wtp:wt,max:3.6});
+    let h=row('Value created (WTP − cost)',eur(wt-c),true)+row('You keep (WTP − price)',eur(wt-p))+row('Café keeps (price − cost)',eur(p-c));
+    if(p>wt) h+='<div class="warn">The price is above what you would pay: you walk out, and nobody keeps anything.</div>';
+    else if(p<c) h+='<div class="warn">The price is below cost: the café loses money on every cup.</div>';
+    else if(wt<=c) h+='<div class="warn">Willingness to pay is below cost: no value is created at any price.</div>';
+    g('w1read').innerHTML=h;
+  }
+  ['w1w','w1p','w1c'].forEach(id=>g(id).addEventListener('input',s1));
+
+  // 2
+  let st2={c:0.70,p:1.20,wt:2.00};
+  function s2(){
+    draw(g('w2svg'),{cost:st2.c,price:st2.p,wtp:st2.wt,max:3.0});
+    g('w2read').innerHTML=row('Café keeps',eur(st2.p-st2.c),true)+row('You keep',eur(st2.wt-st2.p))+row('Value created',eur(st2.wt-st2.c));
+  }
+  g('w2up').onclick=()=>{st2={c:0.70,p:1.50,wt:2.60};s2();};
+  g('w2dn').onclick=()=>{st2={c:0.45,p:1.20,wt:2.00};s2();};
+  g('w2r').onclick=()=>{st2={c:0.70,p:1.20,wt:2.00};s2();};
+
+  // 3
+  function s3(){
+    const b=+g('w3b').value, c=2.0, sp=4.0, wt=5.5, p=2.4+0.8*b;
+    g('w3b-v').textContent=Math.round(b*100)+'%';
+    draw(g('w3svg'),{cost:c,price:p,shelf:sp,wtp:wt,max:6,priceLabel:"roaster's price",costLabel:"roaster's cost"});
+    g('w3read').innerHTML=row('Roaster keeps',eur(p-c),true)+row('Supermarket keeps',eur(sp-p))+row('Shopper keeps',eur(wt-sp))+row('Shelf price',eur(sp));
+  }
+  g('w3b').addEventListener('input',s3);
+
+  // 4
+  function s4(){
+    const na=+g('w4na').value, nb=+g('w4nb').value, ka=0.90, kb=0.25;
+    g('w4na-v').textContent=na; g('w4nb-v').textContent=nb;
+    draw(g('w4a'),{cost:1.30,price:2.20,wtp:3.00,max:3.2,title:'Small café'});
+    draw(g('w4b'),{cost:0.75,price:1.00,wtp:1.30,max:3.2,title:'Station kiosk'});
+    const da=ka*na, db=kb*nb;
+    const win=Math.abs(da-db)<1?'level':(da>db?'the café':'the kiosk');
+    g('w4read').innerHTML=row('Kept per cup','café '+eur(ka)+' · kiosk '+eur(kb))+row('Kept per day','café €'+da.toFixed(0)+' · kiosk €'+db.toFixed(0))+row('Per cup the winner is','the café',true)+row('Per day the winner is',win,true);
+  }
+  ['w4na','w4nb'].forEach(id=>g(id).addEventListener('input',s4));
+  s1(); s2(); s3(); s4();
+})();
+</script>
+</body>
+</html>
